@@ -1,0 +1,44 @@
+name: WC26 Daily Radar
+
+on:
+  schedule:
+    - cron: '0 3 * * *'   # 03:00 UTC = 10:00 AM Bangkok / Hanoi (UTC+7)
+  workflow_dispatch:        # lets you click "Run workflow" manually anytime
+
+jobs:
+  radar:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install anthropic openpyxl pandas
+
+      - name: Run radar
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          mkdir -p reports logs
+          python run_radar.py --output reports
+
+      - name: Upload Excel as downloadable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WC26-Radar-${{ github.run_id }}
+          path: reports/WC26_Radar_*.xlsx
+          retention-days: 30
+
+      - name: Commit report back to repo
+        run: |
+          git config user.email "action@github.com"
+          git config user.name "WC26 Radar Bot"
+          git add reports/
+          git diff-index --quiet HEAD || git commit -m "radar: $(date +'%Y-%m-%d') daily report"
+          git push
